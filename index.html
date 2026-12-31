@@ -65,6 +65,23 @@
       box-shadow: 0 5px 0 #3d241c;
       transform: translateY(-2px);
     }
+    .diff-btn {
+      border: 3px solid #d7bfb2;
+      background: #fffaf6;
+      color: #7c533c;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+    }
+    .diff-btn:hover {
+      border-color: #3d241c;
+      transform: translateY(-1px);
+    }
+    .diff-btn.selected {
+      border-color: #3d241c;
+      background: #ffe066;
+      color: #3d241c;
+      box-shadow: 0 4px 0 #3d241c;
+      transform: translateY(-1px);
+    }
     @keyframes floatSlow {
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-6px); }
@@ -134,19 +151,19 @@
 
   <!-- Start / Character Select Screen -->
   <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#fffaf6]/65 backdrop-blur-[2px]">
-    <div class="kawaii-card rounded-[2rem] p-6 sm:p-7 w-full max-w-md text-center animate-pop">
+    <div class="kawaii-card rounded-[2rem] p-5 sm:p-7 w-full max-w-md text-center animate-pop">
       <div class="animate-float inline-block bg-[#ffe066] border-[3px] border-[#3d241c] rounded-full px-4 py-1 text-xs font-bold text-[#3d241c] mb-2 shadow-[0_3px_0_#3d241c]">
         Cute Endless Runner
       </div>
       <h1 class="text-3xl sm:text-4xl font-bold text-[#3d241c] tracking-tight mb-1">
         Bubu & Dudu Run!
       </h1>
-      <p class="text-sm text-[#7c533c] font-semibold mb-5">
+      <p class="text-sm text-[#7c533c] font-semibold mb-4">
         Pick your runner & dodge boba, burgers, puddles, laundry & beds!
       </p>
 
       <!-- Character Select -->
-      <div class="grid grid-cols-3 gap-2.5 mb-5">
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
         <button id="selectBubu" type="button" class="char-card selected bg-[#fffaf6] rounded-2xl p-2 flex flex-col items-center gap-1 cursor-pointer">
           <div class="w-full h-16 rounded-xl overflow-hidden bg-white/80 flex items-center justify-center">
             <canvas id="previewBubu" width="120" height="96" class="w-full h-full object-contain"></canvas>
@@ -168,6 +185,16 @@
           </div>
           <span class="text-sm font-bold text-[#3d241c]">Both!</span>
         </button>
+      </div>
+
+      <!-- Difficulty Select -->
+      <div class="mb-5">
+        <div class="text-xs font-bold uppercase tracking-wide text-[#7c533c] mb-2">Difficulty</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="diffEasy" type="button" class="diff-btn rounded-xl py-2 text-sm font-bold cursor-pointer">Easy</button>
+          <button id="diffNormal" type="button" class="diff-btn selected rounded-xl py-2 text-sm font-bold cursor-pointer">Normal</button>
+          <button id="diffHard" type="button" class="diff-btn rounded-xl py-2 text-sm font-bold cursor-pointer">Hard</button>
+        </div>
       </div>
 
       <button id="startBtn" type="button" class="kawaii-btn w-full bg-[#ff99b8] hover:bg-[#ff85ab] text-[#3d241c] font-bold text-xl rounded-2xl py-3.5 cursor-pointer">
@@ -253,6 +280,9 @@
       const selectBubuBtn = document.getElementById('selectBubu');
       const selectDuduBtn = document.getElementById('selectDudu');
       const selectBothBtn = document.getElementById('selectBoth');
+      const diffEasyBtn = document.getElementById('diffEasy');
+      const diffNormalBtn = document.getElementById('diffNormal');
+      const diffHardBtn = document.getElementById('diffHard');
       const startBtn = document.getElementById('startBtn');
       const pauseBtn = document.getElementById('pauseBtn');
       const resumeBtn = document.getElementById('resumeBtn');
@@ -367,10 +397,15 @@
       // ============================================================
       const OUTLINE = '#3d241c';
       const MAX_Z = 1000;
-      const BASE_SPEED = 410;
-      const MAX_SPEED = 860;
       const GRAVITY = 2150;
       const JUMP_VELOCITY = 760;
+
+      // Difficulty presets (all gradually ramp up in speed over time)
+      const DIFFICULTIES = {
+        easy:   { baseSpeed: 260, maxSpeed: 560, rampFactor: 0.025 },
+        normal: { baseSpeed: 360, maxSpeed: 760, rampFactor: 0.038 },
+        hard:   { baseSpeed: 460, maxSpeed: 940, rampFactor: 0.052 }
+      };
 
       // Row mapping for bubu dudu obstacles collectibles powerup.webp (7 rows x 4 cols)
       const ITEM_ROWS = {
@@ -418,6 +453,7 @@
       };
 
       let selectedChar = 'bubu'; // 'bubu' | 'dudu' | 'both'
+      let selectedDifficulty = 'normal'; // 'easy' | 'normal' | 'hard'
       let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
 
       let score = 0;
@@ -425,7 +461,7 @@
       let bestScore = parseInt(localStorage.getItem('bubuDuduBestScore') || '0', 10) || 0;
       let combo = 0;
       let comboTimer = 0;
-      let speed = BASE_SPEED;
+      let speed = DIFFICULTIES[selectedDifficulty].baseSpeed;
       let distanceTraveled = 0;
       let spawnTimer = 0;
       let collectibleTimer = 0;
@@ -560,7 +596,7 @@
       }
 
       // ============================================================
-      // 5. CHARACTER SELECTION & CONTROLS
+      // 5. CHARACTER / DIFFICULTY SELECTION & CONTROLS
       // ============================================================
       function selectCharacter(char) {
         selectedChar = char;
@@ -572,6 +608,17 @@
       selectBubuBtn.addEventListener('click', () => selectCharacter('bubu'));
       selectDuduBtn.addEventListener('click', () => selectCharacter('dudu'));
       selectBothBtn.addEventListener('click', () => selectCharacter('both'));
+
+      function selectDifficulty(diff) {
+        selectedDifficulty = diff;
+        diffEasyBtn.classList.toggle('selected', diff === 'easy');
+        diffNormalBtn.classList.toggle('selected', diff === 'normal');
+        diffHardBtn.classList.toggle('selected', diff === 'hard');
+        SFX.lane();
+      }
+      diffEasyBtn.addEventListener('click', () => selectDifficulty('easy'));
+      diffNormalBtn.addEventListener('click', () => selectDifficulty('normal'));
+      diffHardBtn.addEventListener('click', () => selectDifficulty('hard'));
 
       function moveLane(dir) {
         if (gameState !== 'playing') return;
@@ -666,11 +713,12 @@
       // 6. GAME LIFECYCLE
       // ============================================================
       function resetGame() {
+        const diff = DIFFICULTIES[selectedDifficulty];
         score = 0;
         hearts = 0;
         combo = 0;
         comboTimer = 0;
-        speed = BASE_SPEED;
+        speed = diff.baseSpeed;
         distanceTraveled = 0;
         spawnTimer = 0.7;
         collectibleTimer = 0.5;
@@ -990,10 +1038,11 @@
           return;
         }
 
-        const baseTarget = Math.min(MAX_SPEED, BASE_SPEED + distanceTraveled * 0.045);
+        const diff = DIFFICULTIES[selectedDifficulty];
+        const baseTarget = Math.min(diff.maxSpeed, diff.baseSpeed + distanceTraveled * diff.rampFactor);
         if (swanTimer > 0) {
           swanTimer = Math.max(0, swanTimer - dt);
-          speed = Math.min(MAX_SPEED + 260, baseTarget * 1.48);
+          speed = Math.min(diff.maxSpeed + 260, baseTarget * 1.48);
           swanBadge.textContent = `🦢 ${swanTimer.toFixed(1)}s`;
           swanBadge.classList.remove('hidden');
           if (swanTimer <= 0) {
@@ -1008,7 +1057,7 @@
 
         player.visualLane += (player.lane - player.visualLane) * Math.min(1, dt * 15);
         player.tilt *= Math.pow(0.08, dt);
-        player.runCycle += dt * (8 + (speed - BASE_SPEED) * 0.008);
+        player.runCycle += dt * (8 + (speed - diff.baseSpeed) * 0.008);
 
         if (player.isJumping) {
           player.y += player.vy * dt;
@@ -1040,7 +1089,7 @@
         if (spawnTimer <= 0) {
           spawnObstaclePattern();
           const minGap = 0.72;
-          const dynamicGap = Math.max(minGap, 1.48 - (speed - BASE_SPEED) * 0.0014);
+          const dynamicGap = Math.max(minGap, 1.48 - (speed - diff.baseSpeed) * 0.0014);
           spawnTimer = dynamicGap + Math.random() * 0.3;
         }
 
